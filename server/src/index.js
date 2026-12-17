@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { pipeline } from "node:stream/promises";
 import bcrypt from "bcryptjs";
 import cookieParser from "cookie-parser";
+import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
 import jwt from "jsonwebtoken";
@@ -14,6 +15,31 @@ import Owner from "./models/Owner.js";
 import PGListing from "./models/PGListing.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
+
+function getClientOrigin() {
+  const configuredUrl =
+    process.env.CLIENT_URL ||
+    (process.env.NODE_ENV === "production" ? "" : "http://localhost:5173");
+  if (!configuredUrl) {
+    throw new Error("CLIENT_URL must be set to the exact frontend origin in production.");
+  }
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(configuredUrl);
+  } catch {
+    throw new Error("CLIENT_URL must be a valid frontend origin.");
+  }
+
+  if (
+    parsedUrl.origin !== configuredUrl.replace(/\/$/, "") ||
+    (process.env.NODE_ENV === "production" && parsedUrl.protocol !== "https:")
+  ) {
+    throw new Error("CLIENT_URL must be an origin without a path; production origins must use HTTPS.");
+  }
+
+  return parsedUrl.origin;
+}
 
 function configureWindowsDnsResolvers() {
   if (process.platform !== "win32") return;
@@ -59,6 +85,7 @@ function configureWindowsDnsResolvers() {
 
 configureWindowsDnsResolvers();
 
+const clientOrigin = getClientOrigin();
 const app = express();
 const port = Number(process.env.PORT) || 5000;
 const authCookieName = "roomzo_owner";
@@ -69,6 +96,21 @@ const imageTypes = new Map([
   ["image/webp", "webp"],
 ]);
 
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      callback(null, origin === clientOrigin ? origin : false);
+    },
+    credentials: true,
+  }),
+);
+app.use((request, response, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return next();
+  if (request.get("origin") !== clientOrigin) {
+    return response.status(403).json({ error: "Request origin is not allowed." });
+  }
+  return next();
+});
 app.use(express.json({ limit: "16kb" }));
 app.use(cookieParser());
 
@@ -153,10 +195,11 @@ function authenticateOwner(request, _response, next) {
 }
 
 function getAuthCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
     path: "/",
   };
 }

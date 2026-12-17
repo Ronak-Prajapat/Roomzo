@@ -18,11 +18,11 @@ npm install
 
 Copy `.env.example` to `server/.env`, then set `MONGODB_URI` to your MongoDB
 Atlas connection string, replace `JWT_SECRET` with a unique random value of at
-least 32 characters, and adjust `PORT` if needed. If `server/.env` already
-exists, add only the `JWT_SECRET` line and keep its existing MongoDB URI
-unchanged. The server loads this file from its own directory when started from
-the project root. Keep real credentials out of `.env.example` and never commit
-`server/.env`.
+least 32 characters, and set `CLIENT_URL` to the exact frontend origin
+(`http://localhost:5173` for local development). If `server/.env` already
+exists, add the required variables without changing its existing MongoDB URI.
+The server loads this file from its own directory when started from the project
+root. Keep real credentials out of `.env.example` and never commit `server/.env`.
 
 ## Run locally
 
@@ -41,6 +41,22 @@ proxies `/api` requests to the Express server at `http://localhost:5000`.
 
 The health endpoint is available at `http://localhost:5000/api/health`, and
 the client displays its response.
+
+## Deployment
+
+- **Vercel:** Set the project root directory to `client`, the build command to
+  `npm run build`, and the output directory to `dist`. Set
+  `VITE_API_URL=https://roomzo-crsp.onrender.com/api` in the Vercel project
+  environment. The client package contains its own build script and
+  dependencies; the root npm workspaces remain unchanged.
+- **Render:** Set `NODE_ENV=production`, `CLIENT_URL` to the exact deployed
+  Vercel origin (without a path), and retain the existing `MONGODB_URI` and
+  `JWT_SECRET` environment variables. Render supplies `PORT`.
+
+The API uses credentialed CORS for that single configured frontend origin.
+State-changing requests must also carry that exact `Origin`, providing
+browser-based CSRF protection. Production auth cookies use `SameSite=None`
+and `Secure`; local development uses `SameSite=Lax`.
 
 ## PG listings API
 

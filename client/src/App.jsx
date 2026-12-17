@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+
+function apiUrl(path) {
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(path)) return path;
+
+  const normalizedPath = path.replace(/^\/api(?=\/|$)/, "");
+  return `${API_BASE_URL}${normalizedPath.startsWith("/") ? normalizedPath : `/${normalizedPath}`}`;
+}
+
 const listings = [
   {
     id: 1,
@@ -341,7 +350,7 @@ function ListingCard({ listing, onViewDetails }) {
     <article className="listing-card">
       <div className="listing-image-wrap">
         {imageSource ? (
-          <img src={imageSource} alt={`${listing.name} shared accommodation`} loading="lazy" />
+          <img src={apiUrl(imageSource)} alt={`${listing.name} shared accommodation`} loading="lazy" />
         ) : (
           <span className="listing-image-placeholder">Photo coming soon</span>
         )}
@@ -549,7 +558,7 @@ function ListingDetails({ listing, onClose }) {
   return (
     <Dialog title={listing.name} onClose={close}>
       {imageSource ? (
-        <img className="dialog-image" src={imageSource} alt={`${listing.name} accommodation`} />
+        <img className="dialog-image" src={apiUrl(imageSource)} alt={`${listing.name} accommodation`} />
       ) : (
         <div className="dialog-image dialog-image-placeholder">Photo coming soon</div>
       )}
@@ -593,7 +602,7 @@ function AuthDialog({ onClose, onAuthenticated, initialMode = "login" }) {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(`/api/auth/${mode === "register" ? "register" : "login"}`, {
+      const response = await fetch(apiUrl(`/auth/${mode === "register" ? "register" : "login"}`), {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -740,7 +749,7 @@ function AddPGForm({ onClose, onSaved, initialListing = null }) {
 
     try {
       const response = await fetch(
-        isEditing ? `/api/listings/${initialListing.id}` : "/api/listings",
+        apiUrl(isEditing ? `/listings/${initialListing.id}` : "/listings"),
         {
         method: isEditing ? "PATCH" : "POST",
         credentials: "include",
@@ -836,7 +845,7 @@ function AddPGForm({ onClose, onSaved, initialListing = null }) {
               <span>Current photos</span>
               <div className="existing-pg-photo-grid">
                 {initialListing.images.map((image) => (
-                  <img key={image.id} src={image.url} alt={`${initialListing.name} current photo`} />
+                  <img key={image.id} src={apiUrl(image.url)} alt={`${initialListing.name} current photo`} />
                 ))}
               </div>
               <small>Current photos are kept unless you upload replacement photos.</small>
@@ -887,7 +896,7 @@ function MyListingsDialog({ onClose, onEdit, onDeleted }) {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/my-listings", { credentials: "include" })
+    fetch(apiUrl("/my-listings"), { credentials: "include" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
@@ -923,7 +932,7 @@ function MyListingsDialog({ onClose, onEdit, onDeleted }) {
     setError("");
     setMessage("");
     try {
-      const response = await fetch(`/api/listings/${listing.id}`, {
+      const response = await fetch(apiUrl(`/listings/${listing.id}`), {
         method: "DELETE",
         credentials: "include",
       });
@@ -967,7 +976,7 @@ function MyListingsDialog({ onClose, onEdit, onDeleted }) {
                 {listing.images?.[0]?.url ? (
                   <img
                     className="owner-listing-image"
-                    src={listing.images[0].url}
+                    src={apiUrl(listing.images[0].url)}
                     alt={`${listing.name} accommodation`}
                   />
                 ) : (
@@ -1020,7 +1029,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/auth/me", { credentials: "include" })
+    fetch(apiUrl("/auth/me"), { credentials: "include" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
@@ -1040,7 +1049,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/health")
+    fetch(apiUrl("/health"))
       .then((response) => {
         if (!response.ok) throw new Error(`Health check failed (${response.status})`);
         return response.json();
@@ -1060,7 +1069,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/listings")
+    fetch(apiUrl("/listings"))
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Could not load PG listings (${response.status})`);
@@ -1123,7 +1132,7 @@ export default function App() {
   const handleLogout = async () => {
     setAccountError("");
     try {
-      const response = await fetch("/api/auth/logout", {
+      const response = await fetch(apiUrl("/auth/logout"), {
         method: "POST",
         credentials: "include",
       });
